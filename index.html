@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Fake Content Detector</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Roboto+Condensed:wght@400;700&display=swap');
+        body {
+            font-family: 'Roboto Condensed', sans-serif;
+            background-color: #f0f0f0;
+            margin: 0;
+            padding: 2rem;
+            display: flex;
+            justify-content: center;
+        }
+    </style>
+</head>
+<body class="bg-gray-100 p-8">
+
+    <div class="max-w-4xl w-full bg-white p-8 rounded-lg shadow-xl">
+
+        <!-- Title Section -->
+        <div class="bg-black p-4 text-white uppercase text-center text-4xl font-bold tracking-widest rounded-t-lg">
+            Fake Content Detector
+        </div>
+        <div class="text-center font-bold text-lg p-2 bg-gray-200">
+            Analyze your content for potential fraud
+        </div>
+
+        <!-- Instructions -->
+        <div class="p-6">
+            <h2 class="text-xl font-bold mb-2">Instructions</h2>
+            <p class="text-gray-700">Enter your message and a corresponding URL below. The detector will analyze them and provide an assessment. This tool uses simplified, front-end logic and is for demonstration purposes only.</p>
+        </div>
+
+        <!-- Input Section -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6 p-6">
+            <div class="flex flex-col">
+                <label for="content-input" class="text-sm font-bold mb-2">Content to Analyze</label>
+                <textarea id="content-input" rows="8" class="p-3 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="e.g., Congratulations! You've won a prize. Click here to claim it."></textarea>
+            </div>
+            <div class="flex flex-col">
+                <label for="url-input" class="text-sm font-bold mb-2">Associated URL</label>
+                <input type="text" id="url-input" class="p-3 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="e.g., http://www.free-giveaway.com">
+                <div class="mt-6">
+                    <button id="detect-button" class="w-full bg-blue-600 text-white font-bold py-3 px-4 rounded-md shadow-lg hover:bg-blue-700 transition-colors duration-200">
+                        Detect
+                    </button>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Results Section -->
+        <div id="result-container" class="p-6 hidden">
+            <h2 class="text-xl font-bold mb-2">Analysis Results</h2>
+            <div id="result-text" class="p-4 rounded-md text-white font-bold text-center text-xl mb-4"></div>
+            <div id="reason-list" class="space-y-2 text-gray-700"></div>
+        </div>
+
+    </div>
+
+    <script>
+        document.getElementById('detect-button').addEventListener('click', function() {
+            const content = document.getElementById('content-input').value.toLowerCase();
+            const url = document.getElementById('url-input').value.toLowerCase();
+            const resultContainer = document.getElementById('result-container');
+            const resultText = document.getElementById('result-text');
+            const reasonList = document.getElementById('reason-list');
+            
+            // Clear previous results
+            reasonList.innerHTML = '';
+
+            // --- Advanced scoring-based detection logic ---
+            let fraudScore = 0;
+            const reasons = [];
+            
+            // Keyword lists with varying weights
+            const highFraudKeywords = ['urgent', 'congratulations', 'security alert', 'your account has been suspended', 'free prize'];
+            const mediumFraudKeywords = ['win', 'claim', 'verify', 'update', 'lucky winner', 'cash prize'];
+            
+            // URL patterns
+            const suspiciousTLDs = ['.biz', '.ru', '.xyz', '.info', '.top', '.live'];
+            const urlShorteners = ['bit.ly', 'tinyurl.com', 'goo.gl', 't.co'];
+
+            // A more specific trusted domains whitelist
+            const trustedDomains = ['google.com', 'microsoft.com', 'apple.com', 'amazon.com', 'youtube.com', 'wikipedia.org'];
+
+            // Simple URL validation regex
+            const urlRegex = /^(http|https):\/\/[^ "]+$/;
+            
+            // Regex to detect IP address in URL
+            const ipRegex = /^(http|https):\/\/(\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3})/;
+            
+            // New regex to detect multiple hyphens or other strange characters at the beginning of the hostname
+            const suspiciousCharsRegex = /^[^\w\d_]|-{2,}|^\.+|__+|---/;
+
+            // --- Primary URL Check: Parsing and Trusted Domain ---
+            let parsedUrl;
+            
+            // Factor 0: Check if URL can be parsed and for malformed hostname
+            try {
+                parsedUrl = new URL(url);
+            } catch (e) {
+                // If URL parsing fails, it's highly suspicious
+                fraudScore += 10;
+                reasons.push('URL format is invalid or malformed, a very strong indicator of fraud.');
+            }
+            
+            // Factor 1: Check content for high-risk keywords (Score +3 for each)
+            for (const keyword of highFraudKeywords) {
+                if (content.includes(keyword)) {
+                    fraudScore += 3;
+                    reasons.push(`High-risk content keyword detected: "${keyword}"`);
+                }
+            }
+
+            // Factor 2: Check content for medium-risk keywords (Score +1 for each)
+            for (const keyword of mediumFraudKeywords) {
+                if (content.includes(keyword)) {
+                    fraudScore += 1;
+                    reasons.push(`Medium-risk content keyword detected: "${keyword}"`);
+                }
+            }
+            
+            // Factor 3: Check for improper URL format (Score +5)
+            if (url.length > 0 && !urlRegex.test(url)) {
+                fraudScore += 5;
+                reasons.push('The URL format is suspicious (e.g., missing "http://" or incorrect characters).');
+            }
+
+            // Factor 4: Check for URL shorteners (Score +4)
+            for (const shortener of urlShorteners) {
+                if (url.includes(shortener)) {
+                    fraudScore += 4;
+                    reasons.push(`URL shortener detected: "${shortener}" (often used to hide a malicious link).`);
+                }
+            }
+
+            // Factor 5: Check for suspicious TLDs (Score +3)
+            for (const tld of suspiciousTLDs) {
+                if (url.includes(tld)) {
+                    fraudScore += 3;
+                    reasons.push(`Suspicious top-level domain (TLD) detected: "${tld}".`);
+                }
+            }
+
+            // Factor 6: Check URL for embedded fraudulent keywords (Score +2)
+            for (const keyword of mediumFraudKeywords) {
+                if (url.includes(keyword)) {
+                    fraudScore += 2;
+                    reasons.push(`URL contains a medium-risk keyword: "${keyword}".`);
+                }
+            }
+            
+            // Factor 7: Check for IP address in URL (simulates FUD)
+            if (ipRegex.test(url)) {
+                fraudScore += 6;
+                reasons.push('URL uses an IP address instead of a domain name, a common FUD tactic.');
+            }
+
+            // Factor 8: Check for URL character obfuscation (simulates FUD)
+            if (parsedUrl) {
+                const hostname = parsedUrl.hostname;
+                
+                // This is the new, more specific check
+                const isObfuscated = suspiciousCharsRegex.test(hostname);
+
+                if (isObfuscated) {
+                    fraudScore += 10;
+                    reasons.push(`Hostname contains a suspicious pattern like multiple hyphens or leading periods.`);
+                }
+            }
+
+            // --- Check for Trusted Domain (this happens last) ---
+            let isTrusted = false;
+            if (parsedUrl) {
+                isTrusted = trustedDomains.some(domain => parsedUrl.hostname.endsWith(`.${domain}`) || parsedUrl.hostname === domain);
+            }
+
+            // --- Determine final classification based on score ---
+            let resultStatus = '';
+            if (isTrusted && fraudScore === 0) {
+                resultStatus = "Likely Legitimate (Trusted Source)";
+                resultText.className = 'p-4 rounded-md text-white font-bold text-center text-xl bg-green-600';
+            } else if (fraudScore >= 8) {
+                resultStatus = "Highly Fraudulent";
+                resultText.className = 'p-4 rounded-md text-white font-bold text-center text-xl bg-red-700';
+            } else if (fraudScore >= 4) {
+                resultStatus = "Potentially Fraudulent";
+                resultText.className = 'p-4 rounded-md text-white font-bold text-center text-xl bg-orange-500';
+            } else {
+                resultStatus = "Likely Legitimate";
+                resultText.className = 'p-4 rounded-md text-white font-bold text-center text-xl bg-green-600';
+            }
+
+            // Display results
+            resultText.textContent = `${resultStatus} (Fraud Score: ${fraudScore})`;
+
+            if (reasons.length > 0) {
+                reasons.forEach(reason => {
+                    const listItem = document.createElement('div');
+                    listItem.className = 'p-2 bg-gray-100 rounded-md border border-gray-300';
+                    listItem.textContent = `• ${reason}`;
+                    reasonList.appendChild(listItem);
+                });
+            } else {
+                const noReasons = document.createElement('div');
+                noReasons.className = 'p-2 bg-gray-100 rounded-md border border-gray-300 text-center italic';
+                noReasons.textContent = 'No suspicious patterns found.';
+                reasonList.appendChild(noReasons);
+            }
+
+            resultContainer.classList.remove('hidden');
+        });
+    </script>
+
+</body>
+</html>
