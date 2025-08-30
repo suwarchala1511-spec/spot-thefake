@@ -125,7 +125,7 @@
             for (const keyword of mediumFraudKeywords) {
                 if (content.includes(keyword)) {
                     fraudScore += 1;
-                    reasons.push(`Medium-risk content keyword detected: "${keyword}"`);
+                    reasons.push(`Medium-risk content keyword detected: "${keyword}".`);
                 }
             }
             
@@ -180,29 +180,32 @@
 
             // Factor 9: Typo-squatting detection
             if (parsedUrl) {
-                const hostname = parsedUrl.hostname;
+                const hostname = parsedUrl.hostname.replace(/^www\./, '');
                 const hostnameCleaned = hostname.replace(/[013458!]/g, (match) => homoglyphMap[match]);
                 let isTypo = false;
+                const originalHostnameIsTrusted = trustedDomains.includes(hostname);
+
                 trustedDomains.forEach(domain => {
-                    const cleanedDomain = domain.replace('www.', '').replace('.com', '');
-                    if (hostnameCleaned.includes(cleanedDomain) && hostname !== domain) {
+                    const domainCleaned = domain.replace('www.', '');
+                    if (hostnameCleaned === domainCleaned && hostname !== domain) {
                         isTypo = true;
                     }
                 });
-                if (isTypo) {
+
+                if (isTypo && !originalHostnameIsTrusted) {
                     fraudScore += 10;
                     reasons.push(`URL appears to be a typo-squatting attempt (e.g., "g00gle" for "google").`);
                 }
             }
 
-            // --- Check for Trusted Domain (this happens last) ---
+            // --- Determine final classification based on score ---
+            let resultStatus = '';
+            // Check for trusted domain first
             let isTrusted = false;
             if (parsedUrl) {
                 isTrusted = trustedDomains.some(domain => parsedUrl.hostname.endsWith(`.${domain}`) || parsedUrl.hostname === domain);
             }
 
-            // --- Determine final classification based on score ---
-            let resultStatus = '';
             if (isTrusted && fraudScore === 0) {
                 resultStatus = "Likely Legitimate (Trusted Source)";
                 resultText.className = 'p-4 rounded-md text-white font-bold text-center text-xl bg-green-600';
